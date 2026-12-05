@@ -23,6 +23,11 @@ if [[ -z "${DOMAIN:-}" ]]; then
 fi
 SERVER_NAME="${DOMAIN:-_}"
 
+if [[ -z "${NGINX_PORT:-}" ]]; then
+  read -r -p "Poort waarop Nginx moet luisteren [8080]: " NGINX_PORT
+  NGINX_PORT="${NGINX_PORT:-8080}"
+fi
+
 if [[ -z "${HERMES_PORT:-}" ]]; then
   read -r -p "Lokale Hermes Web UI poort [9119 voor official dashboard, 8787 voor hermes-webui]: " HERMES_PORT
   HERMES_PORT="${HERMES_PORT:-9119}"
@@ -49,7 +54,9 @@ if [[ -z "${AUTH_PASSWORD:-}" ]]; then
 fi
 
 ENABLE_HTTPS="${ENABLE_HTTPS:-}"
-if [[ -n "${DOMAIN}" && -z "${ENABLE_HTTPS}" ]]; then
+if [[ "${NGINX_PORT}" != "80" ]]; then
+  ENABLE_HTTPS="false"
+elif [[ -n "${DOMAIN}" && -z "${ENABLE_HTTPS}" ]]; then
   read -r -p "HTTPS inschakelen via Let's Encrypt Certbot? (j/n) [j]: " HTTPS_ANS
   HTTPS_ANS="${HTTPS_ANS:-j}"
   if [[ "${HTTPS_ANS}" =~ ^[jJyY]$ ]]; then
@@ -120,6 +127,7 @@ systemctl restart hermes-auth.service
 
 echo "==> Nginx reverse proxy configureren..."
 sed \
+  -e "s|__NGINX_PORT__|${NGINX_PORT}|g" \
   -e "s|__SERVER_NAME__|${SERVER_NAME}|g" \
   -e "s|__AUTH_PORT__|${AUTH_PORT}|g" \
   -e "s|__HERMES_PORT__|${HERMES_PORT}|g" \
@@ -141,6 +149,11 @@ if [[ "${ENABLE_HTTPS}" == "true" && -n "${DOMAIN}" ]]; then
   fi
 fi
 
+PORT_SUFFIX=""
+if [[ "${NGINX_PORT}" != "80" ]]; then
+  PORT_SUFFIX=":${NGINX_PORT}"
+fi
+
 echo ""
 echo "=========================================================="
 echo " Klaar! Hermes Webinterface staat achter het inlogscherm."
@@ -149,12 +162,13 @@ if [[ "${ENABLE_HTTPS}" == "true" && -n "${DOMAIN}" ]]; then
   echo " URL:       https://${DOMAIN}/"
   echo " Uitloggen: https://${DOMAIN}/_auth/logout"
 elif [[ -n "${DOMAIN}" ]]; then
-  echo " URL:       http://${DOMAIN}/"
-  echo " Uitloggen: http://${DOMAIN}/_auth/logout"
+  echo " URL:       http://${DOMAIN}${PORT_SUFFIX}/"
+  echo " Uitloggen: http://${DOMAIN}${PORT_SUFFIX}/_auth/logout"
 else
-  echo " URL:       http://<JOUW-VPS-IP>/"
-  echo " Uitloggen: http://<JOUW-VPS-IP>/_auth/logout"
+  echo " URL:       http://<JOUW-VPS-IP>${PORT_SUFFIX}/"
+  echo " Uitloggen: http://<JOUW-VPS-IP>${PORT_SUFFIX}/_auth/logout"
 fi
+echo " Nginx:     poort ${NGINX_PORT}"
 echo " Upstream:  http://127.0.0.1:${HERMES_PORT}"
 echo " Auth log:  journalctl -u hermes-auth -f"
 echo ""

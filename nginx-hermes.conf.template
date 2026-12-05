@@ -4,8 +4,8 @@ map $http_upgrade $connection_upgrade {
 }
 
 server {
-    listen 80;
-    listen [::]:80;
+    listen __NGINX_PORT__;
+    listen [::]:__NGINX_PORT__;
     server_name __SERVER_NAME__;
 
     # Beveiliging: nooit directe toegang tot .hermes-configuratie of secrets
