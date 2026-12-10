@@ -7,6 +7,7 @@ server {
     listen __NGINX_PORT__;
     listen [::]:__NGINX_PORT__;
     server_name __SERVER_NAME__;
+    absolute_redirect off;
 
     # Beveiliging: nooit directe toegang tot .hermes-configuratie of secrets
     location ~* /\.hermes {
